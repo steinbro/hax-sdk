@@ -4,10 +4,10 @@ This SDK provides [hax](https://github.com/OleksandrChekhovskyi/hax), a minimali
 terminal coding agent written in C, inside a
 [Canonical Workshop](https://github.com/canonical/workshop). The binary is compiled from
 the upstream source release when the SDK is built, so it runs against the workshop's
-own system libraries. The `hax` command on the workshop's `PATH` requests an API key
-from the host keyring through a `secret` plug, which keeps the key out of the project
-and the workshop. Configuration, remembered provider selections, sessions, and logins
-persist on the host across workshop updates.
+own system libraries. The `hax` command on the workshop's `PATH` requests API keys
+from the host keyring through `secret` plugs, one per hosted provider, which keeps
+the keys out of the project and the workshop. Configuration, remembered provider
+selections, sessions, and logins persist on the host across workshop updates.
 
 ---
 
@@ -36,8 +36,10 @@ actions:
 ```
 
 The `secret` slot on the `system` SDK looks up an item in the host keyring by its
-attributes; the `hax:api-key` plug is connected to that slot by hand after the
-workshop is launched, and the `hax` wrapper requests the value from it whenever hax
+attributes. The slot's name is the workshop author's choice, not a plug of the hax
+SDK: the keyring item is identified by its attributes, and the `hax:openai-api-key`
+plug — one of the SDK's provider plugs — is connected to that slot by hand after the
+workshop is launched. The `hax` wrapper requests the value from it whenever hax
 starts. The connection persists across `workshop refresh`.
 
 ---
@@ -78,14 +80,14 @@ workshop is ready:
 
 ```bash
 workshop launch dev
-workshop connect dev/hax:api-key dev/system:hax-api-key
+workshop connect dev/hax:openai-api-key dev/system:hax-api-key
 workshop connections dev
 ```
 
 The last command lists the pair as connected. A `workshop refresh` keeps the
 connection while the slot's attributes stay the same; repeat `workshop connect` after
 `workshop restore`, or after removing and launching the workshop again.
-`workshop disconnect dev/hax:api-key` stops the wrapper from requesting the key.
+`workshop disconnect dev/hax:openai-api-key` stops the wrapper from requesting the key.
 
 ### Start a coding session
 
@@ -106,28 +108,37 @@ workshop run dev hax -p "list the TODOs"
 
 ### Choose the provider the key authenticates with
 
-hax reads each provider's key from its own environment variable, and the wrapper
-exports the connected key into `OPENAI_API_KEY` by default. To authenticate with
-another provider, name its variable in `HAX_API_KEY_ENV`; hax then picks up the key
-from that provider. For example, for the `anthropic` provider:
+hax reads each hosted provider's key from its own environment variable, and this SDK
+exposes one `secret` plug per variable. Connect the plug for the provider the workshop
+intends to use, and the `hax` wrapper exports the connected key to that provider's
+variable:
+
+| Plug | Variable | Provider |
+| --- | --- | --- |
+| `openai-api-key` | `OPENAI_API_KEY` | `openai` |
+| `anthropic-api-key` | `ANTHROPIC_API_KEY` | `anthropic` |
+| `openrouter-api-key` | `OPENROUTER_API_KEY` | `openrouter` |
+| `opencode-api-key` | `OPENCODE_API_KEY` | `opencode-zen`, `opencode-go` |
+| `deepseek-api-key` | `DEEPSEEK_API_KEY` | `deepseek` |
+
+For example, to authenticate with the `anthropic` provider, store its key and connect
+the `anthropic-api-key` plug:
 
 ```bash
-workshop run --env HAX_API_KEY_ENV=ANTHROPIC_API_KEY dev hax -p "list the TODOs"
+secret-tool store --label="hax API key" --collection=default service hax account dev
+workshop connect dev/hax:anthropic-api-key dev/system:hax-api-key
+hax --provider anthropic
 ```
 
-Inside `workshop shell`, export the variable before starting hax:
+Only the connected plugs answer the wrapper's request, so a key is exported only for
+the provider the workshop configured. The
+[hax provider documentation](https://github.com/OleksandrChekhovskyi/hax/blob/master/docs/providers.md)
+lists the variable each provider reads. The `codex` provider authenticates with a
+ChatGPT login through `/login` instead of an API key, and local providers such as
+`llama.cpp` and `ollama` need no key, so hax works without connecting a plug at all.
 
-```bash
-export HAX_API_KEY_ENV=ANTHROPIC_API_KEY
-hax
-```
-
-The [hax provider documentation](https://github.com/OleksandrChekhovskyi/hax/blob/master/docs/providers.md)
-lists the variable each provider reads. Local providers such as `llama.cpp` and
-`ollama` need no key, so hax works without connecting the plug at all.
-
-A key that is already set in the environment takes precedence over the connected
-plug, so you can also pass one for a single command without a slot or a connection:
+A key that is already set in the environment takes precedence over the plug, so you
+can also pass one for a single command without a slot or a connection:
 
 ```bash
 OPENAI_API_KEY=$(secret-tool lookup service hax account dev) \
@@ -163,16 +174,26 @@ available for inspection, and `sdkcraft test` to run the spread tests under
 
 ## Plugs (resources this SDK consumes)
 
-### `api-key`
+### `openai-api-key`, `anthropic-api-key`, `openrouter-api-key`, `opencode-api-key`, `deepseek-api-key`
 
 - Interface: `secret`
-- Purpose: Provides an API key for a hosted hax provider from the host's secret
-  service. When the variable that holds the key is not set, the `hax` wrapper runs
-  `workshopctl get-secret hax.api-key` and exports the result as the variable named
-  by `HAX_API_KEY_ENV` (`OPENAI_API_KEY` by default) for the hax process.
-  While the plug is connected, any process in the workshop can request the value the
-  same way, and every command that hax runs inherits the exported variable.
-  Disconnecting the plug prevents new requests, but cannot withdraw a value that a
+- Purpose: Each of these plugs carries the API token of one hosted hax provider, and
+  the `hax` wrapper exports it to the variable that provider reads:
+
+  | Plug | Variable | Provider |
+  | --- | --- | --- |
+  | `openai-api-key` | `OPENAI_API_KEY` | `openai` |
+  | `anthropic-api-key` | `ANTHROPIC_API_KEY` | `anthropic` |
+  | `openrouter-api-key` | `OPENROUTER_API_KEY` | `openrouter` |
+  | `opencode-api-key` | `OPENCODE_API_KEY` | `opencode-zen`, `opencode-go` |
+  | `deepseek-api-key` | `DEEPSEEK_API_KEY` | `deepseek` |
+
+  When the variable is not set, the wrapper runs `workshopctl get-secret
+  hax.<plug>` for each plug and exports the values of the connected ones, so
+  connect only the plugs for the providers the workshop intends to use. While a
+  plug is connected, any process in the workshop can request the value the same
+  way, and every command that hax runs inherits the exported variable.
+  Disconnecting a plug prevents new requests, but cannot withdraw a value that a
   process has already received.
 
 ### `config`

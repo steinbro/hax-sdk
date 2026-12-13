@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 
-# A login shell puts the wrapper first on the PATH: it requests the API key
-# from the connected secret plug before starting the binary (see wrapper/hax).
+# A login shell puts the wrapper first on the PATH: it requests the API keys
+# from the connected secret plugs before starting the binary (see wrapper/hax).
 # The trailing colon keeps the system man pages reachable next to the SDK's.
 cat <<EOF >/etc/profile.d/hax.sh
 export PATH="${SDK}/wrapper:\$PATH"

@@ -5,17 +5,26 @@ summary: The hax terminal coding agent, built from the upstream source release
 description: |
   This SDK provides hax, a minimalist terminal coding agent written in C,
   built from the upstream source release instead of a prebuilt binary. The
-  `hax` command on the workshop's PATH requests an API key from the host
-  keyring through the `api-key` secret plug, so the key is never stored in
-  the workshop. Configuration, remembered provider selections, sessions, and
-  logins persist on the host across workshop updates.
+  `hax` command on the workshop's PATH requests API keys from the host
+  keyring through the `secret` plugs it exposes, one per hosted provider, so
+  the keys are never stored in the workshop. Configuration, remembered
+  provider selections, sessions, and logins persist on the host across
+  workshop updates.
 license: MIT
 platforms:
   ubuntu@26.04:amd64:
   ubuntu@26.04:arm64:
 
 plugs:
-  api-key:
+  openai-api-key:
+    interface: secret
+  anthropic-api-key:
+    interface: secret
+  openrouter-api-key:
+    interface: secret
+  opencode-api-key:
+    interface: secret
+  deepseek-api-key:
     interface: secret
   config:
     interface: mount

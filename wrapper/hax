@@ -1,19 +1,28 @@
 #!/usr/bin/bash
-# Starts hax with the API key of the connected secret plug when the variable
-# hax reads the key from is not set already: a key passed with `workshop run
+# Starts hax with the API keys of the connected secret plugs when the variables
+# hax reads them from are not set already: a key passed with `workshop run
 # --env` or `workshop exec --env` takes precedence over the plug.
 
 sdk_dir=$(dirname "$(dirname "$(readlink -f "$0")")")
 
-# Every hax provider reads its key from its own variable (OPENAI_API_KEY,
-# ANTHROPIC_API_KEY, ...), so the key is exported to the variable naming the
-# provider to authenticate with; HAX_API_KEY_ENV selects another one.
-key_env=${HAX_API_KEY_ENV:-OPENAI_API_KEY}
-if [[ -z "${!key_env:-}" ]]; then
-  if key=$(workshopctl get-secret hax.api-key 2>/dev/null) && [[ -n "$key" ]]; then
-    export "$key_env=$key"
+# Every hosted provider reads its key from its own variable (OPENAI_API_KEY,
+# ANTHROPIC_API_KEY, ...), so each variable has a secret plug of its own and a
+# key is exported only for the plugs the workshop connected. opencode-zen and
+# opencode-go share one key, hence one plug.
+for plug_env in \
+  openai-api-key:OPENAI_API_KEY \
+  anthropic-api-key:ANTHROPIC_API_KEY \
+  openrouter-api-key:OPENROUTER_API_KEY \
+  opencode-api-key:OPENCODE_API_KEY \
+  deepseek-api-key:DEEPSEEK_API_KEY
+do
+  plug=${plug_env%%:*} key_env=${plug_env##*:}
+  if [[ -z "${!key_env:-}" ]]; then
+    if key=$(workshopctl get-secret "hax.$plug" 2>/dev/null) && [[ -n "$key" ]]; then
+      export "$key_env=$key"
+    fi
+    unset key
   fi
-  unset key
-fi
+done
 
 exec "$sdk_dir/bin/hax" "$@"
