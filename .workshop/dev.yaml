@@ -1,0 +1,12 @@
+name: dev
+base: ubuntu@26.04
+sdks:
+  - name: system
+    slots:
+      hax-api-key:
+        interface: secret
+        attributes:
+          service: hax
+          account: dev
+  - name: hax
+    channel: latest/edge

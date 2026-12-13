@@ -1,0 +1,63 @@
+name: hax
+title: hax SDK
+adopt-info: hax
+summary: The hax terminal coding agent, built from the upstream source release
+description: |
+  This SDK provides hax, a minimalist terminal coding agent written in C,
+  built from the upstream source release instead of a prebuilt binary. The
+  `hax` command on the workshop's PATH requests an API key from the host
+  keyring through the `api-key` secret plug, so the key is never stored in
+  the workshop. Configuration, remembered provider selections, sessions, and
+  logins persist on the host across workshop updates.
+license: MIT
+platforms:
+  ubuntu@26.04:amd64:
+  ubuntu@26.04:arm64:
+
+plugs:
+  api-key:
+    interface: secret
+  config:
+    interface: mount
+    workshop-target: /home/workshop/.config/hax
+  state:
+    interface: mount
+    workshop-target: /home/workshop/.local/state/hax
+
+parts:
+  hax:
+    plugin: meson
+    source: .
+    build-packages:
+      - ca-certificates
+      - curl
+      - libcurl4-openssl-dev
+      - libjansson-dev
+      - meson
+      - ninja-build
+      - pkg-config
+      - python3
+      - xz-utils
+    override-pull: |
+      VERSION=$(cat "$CRAFT_PROJECT_DIR/VERSION")
+      craftctl set version="$VERSION"
+      RELEASE="https://github.com/OleksandrChekhovskyi/hax/releases/download/v${VERSION}"
+      TARBALL="hax-${VERSION}.tar.xz"
+      curl -fsSL -o "$CRAFT_PART_SRC/$TARBALL" "$RELEASE/$TARBALL"
+      curl -fsSL -o "$CRAFT_PART_SRC/SHA256SUMS" "$RELEASE/SHA256SUMS"
+      # Accept only the source tarball whose checksum the release publishes.
+      (cd "$CRAFT_PART_SRC" && awk -v f="$TARBALL" '$2 == f' SHA256SUMS | sha256sum -c -)
+      tar -xJf "$CRAFT_PART_SRC/$TARBALL" --strip-components=1 -C "$CRAFT_PART_SRC"
+      rm "$CRAFT_PART_SRC/$TARBALL" "$CRAFT_PART_SRC/SHA256SUMS"
+    # The release builds with --buildtype=release; the prefix puts the binary
+    # and man pages at the root of the SDK instead of under usr/.
+    meson-parameters:
+      - --prefix=/
+      - --buildtype=release
+
+  # Puts the wrapper, which resolves the API key, ahead of the binary on PATH.
+  wrapper:
+    plugin: dump
+    source: wrapper
+    organize:
+      hax: wrapper/hax

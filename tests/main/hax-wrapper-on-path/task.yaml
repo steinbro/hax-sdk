@@ -1,0 +1,21 @@
+summary: the hax wrapper is on $PATH and runs the pinned hax version
+
+prepare: |
+  envsubst '${BASE}' <workshop.yaml.in >workshop.yaml
+  workshop launch
+
+restore: |
+  workshop remove || true
+
+execute: |
+  # type -P ignores shell functions and resolves the executable on $PATH.
+  workshop exec -- bash -lc 'readlink -f "$(type -P hax)"' | MATCH "/wrapper/hax$"
+
+  # Escape dots so MATCH treats the version literally, not as a regex.
+  EXPECTED_REGEX="${EXPECTED_VERSION//./\\.}"
+  workshop exec -- bash -lc 'hax --version' | MATCH "hax v${EXPECTED_REGEX}$"
+
+debug: |
+  workshop exec -- bash -lc 'echo PATH=$PATH' || true
+  workshop exec -- bash -lc 'type -a hax' || true
+  workshop exec -- bash -lc 'hax --version' || true

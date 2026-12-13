@@ -1,0 +1,23 @@
+#!/usr/bin/bash
+
+if [[ ! -x "${SDK}/bin/hax" ]]; then
+  workshopctl set-health --code="hax-not-installed" error "The hax binary is not installed."
+  exit 0
+fi
+
+# A login shell applies /etc/profile.d/hax.sh: hax has to resolve to the
+# wrapper, which injects the API key, rather than to another hax on the PATH.
+resolved=$(sudo -u workshop --login bash -c 'readlink -f "$(type -P hax)"' 2>/dev/null)
+if [[ "$resolved" != "${SDK}/wrapper/hax" ]]; then
+  workshopctl set-health --code="hax-wrapper-not-on-path" error "hax does not resolve to the SDK wrapper."
+  exit 0
+fi
+
+# Starting the binary proves its shared libraries load. The key is not
+# requested: health must not depend on the plug being connected.
+if ! output=$(sudo -u workshop --login hax --version 2>&1); then
+  workshopctl set-health --code="hax-not-runnable" error "hax failed to start: ${output%%$'\n'*}"
+  exit 0
+fi
+
+workshopctl set-health okay

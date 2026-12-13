@@ -1,0 +1,19 @@
+#!/usr/bin/bash
+# Starts hax with the API key of the connected secret plug when the variable
+# hax reads the key from is not set already: a key passed with `workshop run
+# --env` or `workshop exec --env` takes precedence over the plug.
+
+sdk_dir=$(dirname "$(dirname "$(readlink -f "$0")")")
+
+# Every hax provider reads its key from its own variable (OPENAI_API_KEY,
+# ANTHROPIC_API_KEY, ...), so the key is exported to the variable naming the
+# provider to authenticate with; HAX_API_KEY_ENV selects another one.
+key_env=${HAX_API_KEY_ENV:-OPENAI_API_KEY}
+if [[ -z "${!key_env:-}" ]]; then
+  if key=$(workshopctl get-secret hax.api-key 2>/dev/null) && [[ -n "$key" ]]; then
+    export "$key_env=$key"
+  fi
+  unset key
+fi
+
+exec "$sdk_dir/bin/hax" "$@"
