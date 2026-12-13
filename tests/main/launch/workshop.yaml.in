@@ -1,4 +1,7 @@
 name: test-hax
 base: ${BASE}
+# Keep the workshop tiny: it only has to install the SDK and run hax.
+memory: 512MiB
+disk: 3GiB
 sdks:
   - name: try-hax

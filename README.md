@@ -80,7 +80,7 @@ workshop is ready:
 
 ```bash
 workshop launch dev
-workshop connect dev/hax:openai-api-key dev/system:hax-api-key
+workshop connect dev/hax:openrouter-api-key dev/system:hax-api-key
 workshop connections dev
 ```
 

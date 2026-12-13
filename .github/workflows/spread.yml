@@ -1,0 +1,33 @@
+name: Spread tests
+
+on:
+  push:
+  pull_request:
+
+# Cancel superseded runs for the same branch or PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spread:
+    runs-on: ubuntu-26.04
+    # Packing builds hax from source, and spread boots an LXD VM that in
+    # turn launches the workshop under test as a container.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # `sdkcraft test` packs the SDK in an LXD build container and runs the
+      # suite in tests/spread.yaml with its bundled spread; LXD 6.8+ is
+      # required (see the SDKcraft README).
+      - name: Set up LXD
+        uses: canonical/setup-lxd@v1
+        with:
+          channel: 6/stable
+
+      - name: Install SDKcraft
+        run: sudo snap install --classic sdkcraft
+
+      - name: Run tests
+        run: sdkcraft test
