@@ -58,11 +58,10 @@ parts:
       (cd "$CRAFT_PART_SRC" && awk -v f="$TARBALL" '$2 == f' SHA256SUMS | sha256sum -c -)
       tar -xJf "$CRAFT_PART_SRC/$TARBALL" --strip-components=1 -C "$CRAFT_PART_SRC"
       rm "$CRAFT_PART_SRC/$TARBALL" "$CRAFT_PART_SRC/SHA256SUMS"
-    # The release builds with --buildtype=release; the prefix puts the binary
-    # and man pages at the root of the SDK instead of under usr/.
     meson-parameters:
       - --prefix=/
       - --buildtype=release
+      - -Ddefault_library=static
 
   # Puts the wrapper, which resolves the API key, ahead of the binary on PATH.
   wrapper:
