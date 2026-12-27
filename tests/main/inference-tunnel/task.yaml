@@ -26,7 +26,7 @@ execute: |
 
   # The wrapper also names the provider in the pickers and the one-shot banner.
   workshop exec -- bash -lc 'hax --model stub-model -p "say hi" 2>&1 >/dev/null' \
-    | MATCH "Inference Snap"
+    | MATCH "local inference"
 
 debug: |
   workshop exec -- bash -lc 'echo HAX_OPENAI_BASE_URL=$HAX_OPENAI_BASE_URL' || true
