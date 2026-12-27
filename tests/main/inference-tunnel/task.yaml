@@ -1,0 +1,34 @@
+summary: hax uses the host's inference proxy through the SDK's tunnel plug
+
+prepare: |
+  envsubst '${BASE}' <workshop.yaml.in >workshop.yaml
+
+  # A stand-in for the host's inference snap: an OpenAI-compatible server on
+  # 127.0.0.1:8400 that answers every completion with "tunnel ok". It has to
+  # run before `workshop connect`, which validates the slot's endpoint.
+  setsid python3 server.py >/dev/null 2>&1 &
+  echo $! >server.pid
+
+  workshop launch
+  # Slots on the host are never connected automatically.
+  workshop connect test-hax/hax:inference test-hax/system:inference
+
+restore: |
+  workshop remove || true
+  kill "$(cat server.pid)" 2>/dev/null || true
+
+execute: |
+  # The wrapper exports the tunnel's endpoint unless the variable is already
+  # set, so a plain hax auto-selects the provider; only the model has to be
+  # named, and the reply comes back from the host through the tunnel.
+  workshop exec -- bash -lc 'hax --model stub-model -p "say hi" 2>&1' \
+    | MATCH "tunnel ok"
+
+  # The wrapper also names the provider in the pickers and the one-shot banner.
+  workshop exec -- bash -lc 'hax --model stub-model -p "say hi" 2>&1 >/dev/null' \
+    | MATCH "Inference Snap"
+
+debug: |
+  workshop exec -- bash -lc 'echo HAX_OPENAI_BASE_URL=$HAX_OPENAI_BASE_URL' || true
+  workshop exec -- bash -lc 'type -a hax' || true
+  workshop exec -- bash -lc 'curl -s http://127.0.0.1:8400/v1/models' || true

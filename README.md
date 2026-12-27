@@ -136,6 +136,8 @@ the provider the workshop configured. The
 lists the variable each provider reads. The `codex` provider authenticates with a
 ChatGPT login through `/login` instead of an API key, and local providers such as
 `llama.cpp` and `ollama` need no key, so hax works without connecting a plug at all.
+For a model served on the host by an Ubuntu inference snap, see
+[Use the host's inference snap](#use-the-hosts-inference-snap).
 
 A key that is already set in the environment takes precedence over the plug, so you
 can also pass one for a single command without a slot or a connection:
@@ -147,6 +149,55 @@ OPENAI_API_KEY=$(secret-tool lookup service hax account dev) \
 
 Pass only the variable's name to `--env`, never its value: a value typed on the
 command line stays in the shell history.
+
+### Use the host's inference snap
+
+hax can also run against a model served on the host by an Ubuntu inference snap
+— Canonical's Inference Manager (`inference`), or a standalone model snap such
+as `gemma4` — with no API key and nothing to install inside the workshop. A
+`tunnel` connection exposes the host endpoint inside the workshop at a loopback
+address:
+
+```yaml
+# workshop.yaml
+name: dev
+base: ubuntu@26.04
+sdks:
+  - name: hax
+    channel: latest/edge
+    plugs:
+      inference:
+        interface: tunnel
+        endpoint: localhost:8400       # where hax reaches the tunnel
+  - name: system
+    slots:
+      inference:
+        interface: tunnel
+        endpoint: localhost:8400       # the host's Inference Manager proxy
+
+actions:
+  # workshop run dev hax -p "summarize the changes"
+  hax: hax "$@"
+```
+
+Launch the workshop and connect the tunnel once by hand; slots on the host are
+never connected automatically, but the connection survives `workshop refresh`:
+
+```bash
+workshop launch dev
+workshop connect dev/hax:inference dev/system:inference
+```
+
+The `hax` wrapper exports `HAX_OPENAI_BASE_URL=http://127.0.0.1:8400/v1`
+whenever that endpoint answers — unless the variable is already set — and
+names the provider `local inference` in the pickers, so a plain `hax` inside
+the workshop already knows to use the host's models. hax auto-selects the
+endpoint when it is the only available provider; pick the model with
+`/model` or `--model`:
+
+```bash
+workshop run dev hax --model gemma4/gemma4-e4b -p "list the TODOs"
+```
 
 ### Build the SDK locally
 

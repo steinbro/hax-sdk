@@ -1,7 +1,9 @@
 #!/usr/bin/bash
 # Starts hax with the API keys of the connected secret plugs when the variables
 # hax reads them from are not set already: a key passed with `workshop run
-# --env` or `workshop exec --env` takes precedence over the plug.
+# --env` or `workshop exec --env` takes precedence over the plug. It also
+# points hax's openai-compatible provider at the host's inference proxy when
+# the workshop connected the SDK's `inference` tunnel plug (see the README).
 
 sdk_dir=$(dirname "$(dirname "$(readlink -f "$0")")")
 
@@ -24,5 +26,17 @@ do
     unset key
   fi
 done
+
+# A workshop that declares the SDK's `inference` tunnel plug (see the README)
+# exposes the host's inference proxy inside the workshop at 127.0.0.1:8400.
+# When that endpoint answers, point the openai-compatible provider at it so a
+# plain `hax` finds the host's models, unless the caller set the endpoint
+# already. The probe is refused instantly when no tunnel is connected, so
+# workshops without one lose nothing.
+if [[ -z "${HAX_OPENAI_BASE_URL:-}" ]] &&
+   (exec 3<>/dev/tcp/127.0.0.1/8400) 2>/dev/null; then
+  export HAX_OPENAI_BASE_URL=http://127.0.0.1:8400/v1
+  export HAX_OPENAI_DISPLAY_NAME="${HAX_OPENAI_DISPLAY_NAME:-local inference}"
+fi
 
 exec "$sdk_dir/bin/hax" "$@"
